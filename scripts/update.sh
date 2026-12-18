@@ -6,8 +6,15 @@
 MODDIR=${0%/*}
 . "$MODDIR/core.sh"
 
+# MU_HUMAN=1：由管理器 Action 触发时静默内部协议输出，仅通过 fd 3 回一条结论
+if [ "${MU_HUMAN:-0}" = 1 ]; then
+    exec 3>&1
+    exec 1>/dev/null 2>&1
+fi
+
 if ! mu_scan_live; then
     printf 'LOG\t扫描初始化失败\n'
+    [ "${MU_HUMAN:-0}" = 1 ] && printf 'Modules Updater：扫描初始化失败。\n' >&3
     exit 1
 fi
 
@@ -26,6 +33,7 @@ if [ "$upd" -eq 0 ]; then
     printf 'LOG\t没有需要更新的模块。\n'
     printf 'BADGE\t0\n'
     printf 'DONE\t0\t0\t0\t0\n'
+    [ "${MU_HUMAN:-0}" = 1 ] && printf 'Modules Updater：已检测 %s 个模块，没有需要更新的模块。\n' "$total" >&3
     mu_cleanup
     exit 0
 fi
@@ -55,6 +63,7 @@ done < "$MU_TMP/result.tsv"
 if ! mu_lock_acquire; then
     printf 'LOG\t另一个更新链路正在安装，本次已取消，请稍后再试。\n'
     printf 'DONE\t0\t0\t0\t0\n'
+    [ "${MU_HUMAN:-0}" = 1 ] && printf 'Modules Updater：另一个更新链路正在安装，本次已取消。\n' >&3
     mu_cleanup
     exit 1
 fi
@@ -107,4 +116,5 @@ printf 'STG\t%s\n' "$stg_total"
 printf 'BADGE\t%s\n' "$remain"
 mu_lock_release
 printf 'DONE\t%s\t%s\t%s\t%s\n' "$ok" "$fail" "$installed" "$failed"
+[ "${MU_HUMAN:-0}" = 1 ] && printf 'Modules Updater：%s。\n' "$desc" >&3
 mu_cleanup

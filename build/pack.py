@@ -10,7 +10,7 @@ FILES = [
     "module.prop", "action.sh", "customize.sh", "hotinstall.sh",
     "uninstall.sh", "mirrors.conf",
     "scripts/core.sh", "scripts/check.sh", "scripts/update.sh", "scripts/mirrors.sh",
-    "scripts/status.sh",
+    "scripts/status.sh", "scripts/options.sh",
     "webroot/index.html",
     "build/META-INF/com/google/android/update-binary",
     "build/META-INF/com/google/android/updater-script",

@@ -121,6 +121,30 @@
     color:var(--txt);padding:0 12px;font:inherit;font-size:14px;outline:none}
   .foot{margin:14px 6px 0;font-size:11.5px;color:var(--sub);line-height:1.55;text-align:center}
 
+  .opt-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:11px 0;border-top:1px solid var(--fill)}
+  .opt-row:first-of-type{border-top:0;padding-top:0}
+  .opt-name{font-size:13.5px;font-weight:600;line-height:1.4}
+  .opt-desc{font-size:11.5px;color:var(--sub);line-height:1.45;margin-top:2px}
+  .switch{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;
+    border-radius:13px;background:var(--ghost);position:relative;margin:0;cursor:pointer;
+    transition:background .18s;outline:none}
+  .switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;
+    border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);
+    transition:transform .18s}
+  .switch:checked{background:var(--primary)}
+  .switch:checked::after{transform:translateX(18px)}
+
+  .modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:18px;background:rgba(0,0,0,.48)}
+  .modal-card{width:100%;max-width:360px;background:var(--card);border-radius:20px;padding:18px;
+    box-shadow:0 12px 36px rgba(0,0,0,.28);animation:pop .16s ease-out}
+  @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  .modal-title{font-size:16.5px;font-weight:700;line-height:1.4}
+  .modal-body{margin-top:8px;font-size:13px;color:var(--sub);line-height:1.6;
+    white-space:pre-line;word-break:break-word}
+  .modal-actions{display:flex;gap:10px;margin-top:18px}
+
   #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));
     transform:translateX(-50%);background:rgba(32,34,38,.94);color:#fff;
     padding:9px 16px;border-radius:20px;font-size:12.5px;opacity:0;
@@ -149,7 +173,7 @@
       <button type="button" class="btn primary" id="check">检查更新</button>
       <button type="button" class="btn ghost" id="update" disabled>更新全部</button>
     </div>
-    <p class="hint">「检查更新」只读，不改动模块；「更新全部」才会并发下载并逐个交给 KernelSU 安装器安装。管理器模块页的「执行」只做检测，并把数量回写到模块描述。</p>
+    <p class="hint">「检查更新」只读；「更新全部」并发下载并逐个交给 KernelSU 安装器安装。管理器模块页的「执行」默认只检测并回写描述；开启下方「检测到更新自动安装」后会直接更新。</p>
   </section>
 
   <div class="list-head"><span>检测结果</span><span id="listInfo"></span></div>
@@ -176,9 +200,38 @@
     <p class="hint">每个模块独立并发探测镜像并选最快的，其余探测立即取消；非 GitHub 地址始终直连，不发给第三方。</p>
   </section>
 
-  <p class="foot">打开本页不会自动检测。检查与更新都在本页手动触发；管理器模块页的「执行」只检测、不安装。链路结束进程即退出。</p>
+  <section class="card">
+    <label class="label">检测到可更新模块后</label>
+    <div class="opt-row">
+      <div>
+        <div class="opt-name">弹窗询问是否更新</div>
+        <div class="opt-desc">发现可更新时弹窗确认；没有可更新模块时保持静默</div>
+      </div>
+      <input type="checkbox" class="switch" id="optPrompt" aria-label="弹窗询问是否更新">
+    </div>
+    <div class="opt-row">
+      <div>
+        <div class="opt-name">检测到更新自动安装</div>
+        <div class="opt-desc">发现可更新直接下载并安装，不再询问；两项同时开启时以本项为准</div>
+      </div>
+      <input type="checkbox" class="switch" id="optAuto" aria-label="检测到更新自动安装">
+    </div>
+    <p class="hint">开启任一项后，打开本页会自动检测一次并遵循以上设置；没有可更新模块时不打扰。管理器模块页的「执行」没有弹窗界面：仅开启询问时只检测并提示到本页确认；开启自动安装时直接检查并安装。</p>
+  </section>
+
+  <p class="foot">未开启自动处理选项时，打开本页不会自动检测，一切都手动触发。管理器模块页的「执行」默认只检测；开启「检测到更新自动安装」后会直接更新。链路结束进程即退出，不常驻。</p>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="modal-title" id="mTitle">发现可更新模块</div>
+    <div class="modal-body" id="mBody"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="mLater">稍后</button>
+      <button type="button" class="btn primary" id="mUpdate">立即更新</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -189,11 +242,15 @@ var STATE='/data/local/tmp/modules-updater.state';
 var $=function(s){ return document.querySelector(s); };
 var listEl=$('#list'), infoEl=$('#listInfo'), numEl=$('#num'), titleEl=$('#heroTitle'),
     subEl=$('#heroSub'), dotEl=$('#dot'), checkBtn=$('#check'), updateBtn=$('#update'),
-    modeSel=$('#mode'), saveBtn=$('#save'), logBox=$('#logbox'), logEl=$('#log'), toastEl=$('#toast');
+    modeSel=$('#mode'), saveBtn=$('#save'), logBox=$('#logbox'), logEl=$('#log'), toastEl=$('#toast'),
+    optPrompt=$('#optPrompt'), optAuto=$('#optAuto'),
+    modal=$('#modal'), mBody=$('#mBody'), mLater=$('#mLater'), mUpdate=$('#mUpdate');
 
 var busy=false, pollGen=0, pollTimer=0, seq=0;
 var lastMods=[];
 var view={phase:'', done:0, total:0, upd:0, err:0, inst:0, fail:0, stg:0, ts:0};
+var opts={prompt:false, auto:false};
+var firstLoad=true;
 
 var ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ESC[c]; }); }
@@ -472,6 +529,10 @@ function loadStatus(){
       }
     }
     if(kvs.MODE && /^(auto|direct|gh-proxy|ghfast|moeyy|gitmirror)$/.test(kvs.MODE)) modeSel.value=kvs.MODE;
+    if(kvs.PROMPT!=null) opts.prompt=(kvs.PROMPT==='1');
+    if(kvs.AUTO!=null) opts.auto=(kvs.AUTO==='1');
+    optPrompt.checked=opts.prompt;
+    optAuto.checked=opts.auto;
     view.phase=kvs.phase||'done';
     view.done=n(kvs.done); view.total=n(kvs.total); view.upd=n(kvs.upd);
     view.err=n(kvs.err); view.inst=n(kvs.inst); view.fail=n(kvs.fail); view.stg=n(kvs.stg); view.ts=n(kvs.ts);
@@ -479,14 +540,38 @@ function loadStatus(){
     busy=false;
     paint();
     renderMods(mods);
-    if((view.phase==='checking'||view.phase==='scanning'||view.phase==='updating') && fresh(view.ts)){
+    var active=(view.phase==='checking'||view.phase==='scanning'||view.phase==='updating') && fresh(view.ts);
+    if(active){
       busy=true; paint();
       attachExternal();
+    }
+    if(firstLoad){
+      firstLoad=false;
+      if(!active && (opts.auto || opts.prompt)){
+        if(opts.auto) runUpdate({quietEmpty:true, force:true});
+        else runCheck({quietEmpty:true});
+      }
     }
   }, 12000);
 }
 
-function runCheck(){
+function showPrompt(meta, mods){
+  var names=[], i, m;
+  for(i=0;i<mods.length && names.length<4;i++){
+    m=mods[i];
+    if(m.st==='update') names.push(m.name||m.id);
+  }
+  var more=meta.upd-names.length;
+  var text='发现 '+meta.upd+' 个可更新模块';
+  if(names.length) text+='：\n'+names.join('、')+(more>0?' 等':'');
+  text+='\n\n是否立即下载并交给 KernelSU 安装？';
+  mBody.textContent=text;
+  modal.hidden=false;
+}
+function closeModal(){ modal.hidden=true; }
+
+function runCheck(flags){
+  flags=flags||{};
   if(busy) return;
   busy=true;
   view.phase='checking'; view.done=0; view.total=0; view.upd=0; view.err=0;
@@ -516,8 +601,18 @@ function runCheck(){
       lastMods=mods;
       paint(); renderMods(mods);
       if(r.errno===0){
-        toast(meta.upd>0 ? ('发现 '+meta.upd+' 个可更新模块')
-          : (meta.err>0 ? '检测完成，部分模块无法确认' : '全部模块已是最新'), meta.upd===0 && meta.err>0);
+        if(meta.upd>0){
+          if(opts.auto){
+            toast('发现 '+meta.upd+' 个可更新模块，正在自动更新…');
+            runUpdate();
+          } else if(opts.prompt){
+            showPrompt(meta, mods);
+          } else {
+            toast('发现 '+meta.upd+' 个可更新模块');
+          }
+        } else if(!flags.quietEmpty){
+          toast(meta.err>0 ? '检测完成，部分模块无法确认' : '全部模块已是最新', meta.err>0);
+        }
       }
     } else {
       exec("cat '"+STATE+"' 2>/dev/null", function(sr){
@@ -529,8 +624,9 @@ function runCheck(){
   }, 200000);
 }
 
-function runUpdate(){
-  if(busy || view.upd<1) return;
+function runUpdate(flags){
+  flags=flags||{};
+  if(busy || (view.upd<1 && !flags.force)) return;
   busy=true;
   view.phase='checking'; view.done=0; view.inst=0; view.fail=0;
   paint();
@@ -573,7 +669,7 @@ function runUpdate(){
       view.phase='done'; view.done=scan.total; view.total=scan.total;
       view.upd=0; view.err=scan.err; view.stg=scan.stg; view.inst=0; view.fail=0; view.ts=now();
       paint(); renderMods(scanMods);
-      toast('没有需要更新的模块');
+      if(!flags.quietEmpty) toast('没有需要更新的模块');
       return;
     }
     var installed=n(doneInfo[3]), failed=n(doneInfo[4]);
@@ -591,8 +687,25 @@ function runUpdate(){
   }, 300000);
 }
 
-checkBtn.addEventListener('click', runCheck);
-updateBtn.addEventListener('click', runUpdate);
+checkBtn.addEventListener('click', function(){ runCheck(); });
+updateBtn.addEventListener('click', function(){ runUpdate(); });
+mLater.addEventListener('click', closeModal);
+mUpdate.addEventListener('click', function(){ closeModal(); runUpdate(); });
+modal.addEventListener('click', function(e){ if(e.target===modal) closeModal(); });
+function saveOptions(){
+  var p=optPrompt.checked?1:0, a=optAuto.checked?1:0;
+  exec("sh '"+BASE+"options.sh' set "+p+" "+a, function(r){
+    if(r.errno===0){
+      opts.prompt=p===1; opts.auto=a===1;
+      toast('自动处理选项已保存');
+    } else {
+      optPrompt.checked=opts.prompt; optAuto.checked=opts.auto;
+      toast('保存选项失败', true);
+    }
+  }, 10000);
+}
+optPrompt.addEventListener('change', saveOptions);
+optAuto.addEventListener('change', saveOptions);
 saveBtn.addEventListener('click', function(){
   var v=modeSel.value;
   if(!/^(auto|direct|gh-proxy|ghfast|moeyy|gitmirror)$/.test(v)) return;

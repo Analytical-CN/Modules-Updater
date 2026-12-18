@@ -11,6 +11,7 @@ KSUD=${KSUD:-/data/adb/ksu/bin/ksud}
 CURL=${CURL:-/system/bin/curl}
 MU_CONF="$MU_ROOT/mirrors.conf"
 MU_MODE_FILE="$MU_ROOT/mirror.mode"
+MU_OPT_FILE="$MU_ROOT/options.conf"
 MU_TMP_BASE=${MU_TMP_BASE:-/data/local/tmp/mu}
 MU_STATE=${MU_STATE:-/data/local/tmp/modules-updater.state}
 MU_RESULT=${MU_RESULT:-/data/local/tmp/modules-updater.result}
@@ -54,6 +55,25 @@ mu_parse_prop() {
             updateJson) MU_P_UJ=$v ;;
         esac
     done < "$1"
+}
+
+# ---- 自动处理选项（options.conf，纯 shell 解析） -------------------
+# prompt：检查发现可更新时弹窗询问；auto：检测到更新直接安装（优先于询问）。
+MU_OPT_PROMPT=0
+MU_OPT_AUTO=0
+mu_options_load() {
+    local k v
+    MU_OPT_PROMPT=0
+    MU_OPT_AUTO=0
+    [ -f "$MU_OPT_FILE" ] || return 0
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        v=${v%"$CR"}
+        case "$k" in
+            prompt) [ "$v" = 1 ] && MU_OPT_PROMPT=1 ;;
+            auto) [ "$v" = 1 ] && MU_OPT_AUTO=1 ;;
+        esac
+    done < "$MU_OPT_FILE"
+    return 0
 }
 
 # ---- 镜像表（启动时读一次，纯 shell 解析） -------------------------

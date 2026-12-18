@@ -11,6 +11,19 @@ if [ -f "$ROOT/mirror.mode" ]; then
 fi
 printf 'MODE=%s\n' "$MODE"
 
+# 自动处理选项（默认都关；实际值在 options.conf）
+PROMPT=0
+AUTO=0
+if [ -f "$ROOT/options.conf" ]; then
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            prompt) [ "$v" = 1 ] && PROMPT=1 ;;
+            auto) [ "$v" = 1 ] && AUTO=1 ;;
+        esac
+    done < "$ROOT/options.conf"
+fi
+printf 'PROMPT=%s\nAUTO=%s\n' "$PROMPT" "$AUTO"
+
 STATE=${MU_STATE:-/data/local/tmp/modules-updater.state}
 if [ -f "$STATE" ]; then
     cat "$STATE" 2>/dev/null
