@@ -1,0 +1,6 @@
+id=modules_updater
+name=Modules Updater
+version=beta1001
+versionCode=1001
+author=Analytical_CN
+description=模块更新器：管理器模块页「执行」只检测并回写待更新数量；WebUI 手动检查、点「更新全部」更新声明 updateJson 的模块；并发测速选最快镜像、逐个交给 KernelSU 安装；空闲零占用，支持热安装。
